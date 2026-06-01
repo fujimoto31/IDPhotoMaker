@@ -16,9 +16,13 @@ struct ContentView: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 16)
             }
-            .navigationTitle("ID Photo Maker")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("ID Photo Maker")
+                        .font(.headline)
+                }
+            }
             .onChange(of: scenePhase) { phase in
                 if phase == .background {
                     viewModel.reset()

@@ -23,16 +23,14 @@ final class GoogleDriveUploadService {
         }
     }
 
-    private let driveService = GTLRDriveService()
+    private lazy var driveService = GTLRDriveService()
     private let scopes = ["https://www.googleapis.com/auth/drive.file"]
 
     var isSignedIn: Bool {
         GIDSignIn.sharedInstance.currentUser != nil
     }
 
-    init() {
-        configureDriveAuthorizer()
-    }
+    init() {}
 
     func restorePreviousSignIn() async {
         guard GIDSignIn.sharedInstance.hasPreviousSignIn() else { return }

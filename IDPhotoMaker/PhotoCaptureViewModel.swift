@@ -54,7 +54,7 @@ final class PhotoCaptureViewModel: ObservableObject {
     @Published var isShowingPhotoLibrary = false
 
     private let faceDetectionService = FaceDetectionService()
-    private let googleDriveUploadService = GoogleDriveUploadService()
+    private lazy var googleDriveUploadService = GoogleDriveUploadService()
     private var preparedJPEGData: Data?
     private var preparedFileName: String?
     private var fileNameCountsByMinute: [String: Int] = [:]
