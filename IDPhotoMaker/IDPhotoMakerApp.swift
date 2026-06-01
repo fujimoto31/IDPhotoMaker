@@ -1,10 +1,4 @@
-//
-//  IDPhotoMakerApp.swift
-//  IDPhotoMaker
-//
-//  Created by Sirius Fujimoto on 5/21/26.
-//
-
+import GoogleSignIn
 import SwiftUI
 
 @main
@@ -12,6 +6,9 @@ struct IDPhotoMakerApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .onOpenURL { url in
+                    GIDSignIn.sharedInstance.handle(url)
+                }
         }
     }
 }

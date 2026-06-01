@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AVGameBypassSystemSpatialAudio</key>
+	<false/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.471778662376-o13n9lrtceacib99qsedbbouhc11ttrq</string>
+			</array>
+		</dict>
+	</array>
+	<key>GIDClientID</key>
+	<string>471778662376-o13n9lrtceacib99qsedbbouhc11ttrq.apps.googleusercontent.com</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Customer photos are captured to create ID photo images.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Customer photos are selected to create ID photo images.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Converted ID photo images are saved to Photo Library.</string>
+</dict>
+</plist>

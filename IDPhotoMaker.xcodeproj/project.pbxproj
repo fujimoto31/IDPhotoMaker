@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		530413C62FC3D23600181C27 /* GoogleAPIClientForREST_Drive in Frameworks */ = {isa = PBXBuildFile; productRef = 530413C52FC3D23600181C27 /* GoogleAPIClientForREST_Drive */; };
+		530413C82FC3D23D00181C27 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 530413C72FC3D23D00181C27 /* GoogleSignIn */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		53120F192FBFF0B700B7F307 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -24,14 +29,30 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		530413BB2FC3C42300181C27 /* CameraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraView.swift; sourceTree = "<group>"; };
+		530413BC2FC3C43C00181C27 /* FaceDetectionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceDetectionService.swift; sourceTree = "<group>"; };
+		530413BD2FC3C44F00181C27 /* GoogleDriveUploadService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleDriveUploadService.swift; sourceTree = "<group>"; };
 		53120F082FBFF0B500B7F307 /* IDPhotoMaker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IDPhotoMaker.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		53120F182FBFF0B700B7F307 /* IDPhotoMakerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IDPhotoMakerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		53120F222FBFF0B700B7F307 /* IDPhotoMakerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IDPhotoMakerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		530413C32FC3CF4100181C27 /* Exceptions for "IDPhotoMaker" folder in "IDPhotoMaker" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 53120F072FBFF0B500B7F307 /* IDPhotoMaker */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		53120F0A2FBFF0B500B7F307 /* IDPhotoMaker */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				530413C32FC3CF4100181C27 /* Exceptions for "IDPhotoMaker" folder in "IDPhotoMaker" target */,
+			);
 			path = IDPhotoMaker;
 			sourceTree = "<group>";
 		};
@@ -52,6 +73,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				530413C62FC3D23600181C27 /* GoogleAPIClientForREST_Drive in Frameworks */,
+				530413C82FC3D23D00181C27 /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -72,6 +95,30 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		530413B92FC3C41800181C27 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				530413BC2FC3C43C00181C27 /* FaceDetectionService.swift */,
+				530413BD2FC3C44F00181C27 /* GoogleDriveUploadService.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		530413BA2FC3C41A00181C27 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				530413BB2FC3C42300181C27 /* CameraView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		530413C42FC3D23600181C27 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		53120EFF2FBFF0B500B7F307 = {
 			isa = PBXGroup;
 			children = (
@@ -79,6 +126,9 @@
 				53120F1B2FBFF0B700B7F307 /* IDPhotoMakerTests */,
 				53120F252FBFF0B700B7F307 /* IDPhotoMakerUITests */,
 				53120F092FBFF0B500B7F307 /* Products */,
+				530413B92FC3C41800181C27 /* Services */,
+				530413BA2FC3C41A00181C27 /* Views */,
+				530413C42FC3D23600181C27 /* Frameworks */,
 			);
 			sourceTree = "<group>";
 		};
@@ -112,6 +162,8 @@
 			);
 			name = IDPhotoMaker;
 			packageProductDependencies = (
+				530413C52FC3D23600181C27 /* GoogleAPIClientForREST_Drive */,
+				530413C72FC3D23D00181C27 /* GoogleSignIn */,
 			);
 			productName = IDPhotoMaker;
 			productReference = 53120F082FBFF0B500B7F307 /* IDPhotoMaker.app */;
@@ -195,6 +247,10 @@
 			);
 			mainGroup = 53120EFF2FBFF0B500B7F307;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				530413C02FC3C67D00181C27 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				530413C12FC3C6A400181C27 /* XCRemoteSwiftPackageReference "google-api-objectivec-client-for-rest" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 53120F092FBFF0B500B7F307 /* Products */;
 			projectDirPath = "";
@@ -396,13 +452,17 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"IDPhotoMaker/Preview Content\"";
+				DEVELOPMENT_TEAM = 8C8P7MBR9J;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = IDPhotoMaker/Info.plist;
+				INFOPLIST_KEY_NSCameraUsageDescription = "To take customer ID photos";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -424,13 +484,17 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"IDPhotoMaker/Preview Content\"";
+				DEVELOPMENT_TEAM = 8C8P7MBR9J;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = IDPhotoMaker/Info.plist;
+				INFOPLIST_KEY_NSCameraUsageDescription = "To take customer ID photos";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.6;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -552,6 +616,38 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		530413C02FC3C67D00181C27 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 9.1.0;
+			};
+		};
+		530413C12FC3C6A400181C27 /* XCRemoteSwiftPackageReference "google-api-objectivec-client-for-rest" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/google-api-objectivec-client-for-rest";
+			requirement = {
+				branch = main;
+				kind = branch;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		530413C52FC3D23600181C27 /* GoogleAPIClientForREST_Drive */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 530413C12FC3C6A400181C27 /* XCRemoteSwiftPackageReference "google-api-objectivec-client-for-rest" */;
+			productName = GoogleAPIClientForREST_Drive;
+		};
+		530413C72FC3D23D00181C27 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 530413C02FC3C67D00181C27 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 53120F002FBFF0B500B7F307 /* Project object */;
 }
