@@ -1,5 +1,6 @@
 import UIKit
 import Vision
+import ImageIO
 
 struct FaceDetectionService {
     enum FaceDetectionError: LocalizedError {
@@ -32,24 +33,21 @@ struct FaceDetectionService {
     private let facePaddingMultiplier: CGFloat = 2.25
     private let maxProcessingPixelDimension: CGFloat = 1800
 
-    func makeIDPhoto(from image: UIImage, date: Date = Date()) async throws -> CroppedPhoto {
-        debugLog("input size=\(image.size), scale=\(image.scale), orientation=\(image.imageOrientation.rawValue)")
+    private static var fallbackCounter = 1
+    private static let counterLock = NSLock()
 
+    func makeIDPhoto(from image: UIImage, originalImageData: Data? = nil, assetCreationDate: Date? = nil, rawExifString: String? = nil) async throws -> CroppedPhoto {
         let processingImage = image.preparedForFaceDetection(maxPixelDimension: maxProcessingPixelDimension)
 
         guard let cgImage = processingImage.cgImage else {
             throw FaceDetectionError.invalidImage
         }
 
-        debugLog("processing pixels=\(cgImage.width)x\(cgImage.height)")
-
         let faceObservation = try await largestFace(in: cgImage)
         let cropRect = squareCropRect(
             for: faceObservation.boundingBox,
             imageSize: CGSize(width: cgImage.width, height: cgImage.height)
         )
-
-        debugLog("face=\(faceObservation.boundingBox), crop=\(cropRect)")
 
         guard let croppedCGImage = cgImage.cropping(to: cropRect) else {
             throw FaceDetectionError.cropFailed
@@ -61,13 +59,81 @@ struct FaceDetectionService {
             throw FaceDetectionError.jpegConversionFailed
         }
 
-        debugLog("output bytes=\(jpegData.count), fileName=\(Self.fileName(for: date))")
+        // --- 命名ルールの適用 ---
+        let finalFileName: String
+        let shootingDate: Date
+        debugLog("🔍 RENAME DEBUG: Starting evaluation...")
+
+        let fallbackRawFromData = extractRawExifString(from: image, imageData: originalImageData)
+
+        if let rawString = rawExifString, let formatted = formatExifString(rawString) {
+            finalFileName = formatted
+            shootingDate = parseExifDateString(rawString) ?? assetCreationDate ?? Date()
+            debugLog("🔍 [BRANCH 1 WON] Direct Asset Exif String used -> \(formatted)")
+        } else if let rawString = fallbackRawFromData, let formatted = formatExifString(rawString) {
+            finalFileName = formatted
+            shootingDate = parseExifDateString(rawString) ?? assetCreationDate ?? Date()
+            debugLog("🔍 [BRANCH 2 WON] Data/UIImage Exif String used -> \(formatted)")
+        } else if let providedDate = assetCreationDate {
+            finalFileName = Self.fileName(for: providedDate)
+            shootingDate = providedDate
+            debugLog("🔍 [BRANCH 3 WON] Asset Creation Date (UTC converted) used -> \(finalFileName) from \(providedDate)")
+        } else {
+            finalFileName = Self.generateFallbackFileName()
+            shootingDate = Date()
+            debugLog("🔍 [BRANCH 4 WON] Fallback used -> \(finalFileName)")
+        }
+
+        let finalJPEGData = embedExifDate(shootingDate, inJPEGData: jpegData) ?? jpegData
 
         return CroppedPhoto(
             image: resizedImage,
-            jpegData: jpegData,
-            fileName: Self.fileName(for: date)
+            jpegData: finalJPEGData,
+            fileName: finalFileName
         )
+    }
+
+    private func formatExifString(_ dateString: String) -> String? {
+        let parts = dateString.split(separator: " ")
+        guard parts.count == 2 else { return nil }
+        
+        let dateParts = parts[0].split(separator: ":")
+        let timeParts = parts[1].split(separator: ":")
+        guard dateParts.count == 3, timeParts.count >= 2 else { return nil }
+        
+        let year = dateParts[0].suffix(2)
+        let month = dateParts[1]
+        let day = dateParts[2]
+        let hour = timeParts[0]
+        let minute = timeParts[1]
+        
+        return "\(year).\(month).\(day)-\(hour)\(minute).jpeg"
+    }
+
+    private func extractRawExifString(from image: UIImage, imageData: Data?) -> String? {
+        if let data = imageData as CFData?,
+           let source = CGImageSourceCreateWithData(data, nil),
+           let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+           let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+           let dateString = exif[kCGImagePropertyExifDateTimeOriginal] as? String {
+            return dateString
+        }
+
+        if let ciImage = image.ciImage,
+           let exif = ciImage.properties[kCGImagePropertyExifDictionary as String] as? [String: Any],
+           let dateString = exif[kCGImagePropertyExifDateTimeOriginal as String] as? String {
+            return dateString
+        }
+
+        return nil
+    }
+
+    private static func generateFallbackFileName() -> String {
+        counterLock.lock()
+        defer { counterLock.unlock() }
+        let name = "NoTakenTime(\(fallbackCounter)).jpeg"
+        fallbackCounter += 1
+        return name
     }
 
     static func fileName(for date: Date) -> String {
@@ -77,35 +143,54 @@ struct FaceDetectionService {
         return "\(formatter.string(from: date)).jpeg"
     }
 
+    private func parseExifDateString(_ dateString: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        return formatter.date(from: dateString)
+    }
+
+    private func embedExifDate(_ date: Date, inJPEGData data: Data) -> Data? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        let dateString = formatter.string(from: date)
+
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let uti = CGImageSourceGetType(source) else { return nil }
+
+        let properties: [String: Any] = [
+            kCGImagePropertyExifDictionary as String: [
+                kCGImagePropertyExifDateTimeOriginal as String: dateString,
+                kCGImagePropertyExifDateTimeDigitized as String: dateString
+            ]
+        ]
+
+        let output = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(output, uti, 1, nil) else { return nil }
+        CGImageDestinationAddImageFromSource(destination, source, 0, properties as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+
+        return output as Data
+    }
+
     private func largestFace(in cgImage: CGImage) async throws -> VNFaceObservation {
-        try await withCheckedThrowingContinuation { continuation in
-            let request = VNDetectFaceRectanglesRequest { request, error in
-                if let error {
-                    continuation.resume(throwing: error)
-                    return
-                }
-
-                let faces = (request.results as? [VNFaceObservation]) ?? []
-                debugLog("detected faces=\(faces.count)")
-
-                guard let largestFace = faces.max(by: { lhs, rhs in
-                    lhs.boundingBox.width * lhs.boundingBox.height < rhs.boundingBox.width * rhs.boundingBox.height
-                }) else {
-                    continuation.resume(throwing: FaceDetectionError.noFaceDetected)
-                    return
-                }
-
-                continuation.resume(returning: largestFace)
-            }
-
+        try await Task.detached(priority: .userInitiated) {
+            let request = VNDetectFaceRectanglesRequest()
+            request.usesCPUOnly = true
+            request.preferBackgroundProcessing = true
             let handler = VNImageRequestHandler(cgImage: cgImage, orientation: .up, options: [:])
 
-            do {
-                try handler.perform([request])
-            } catch {
-                continuation.resume(throwing: error)
+            try handler.perform([request])
+
+            let faces = request.results ?? []
+            guard let largestFace = faces.max(by: { lhs, rhs in
+                lhs.boundingBox.width * lhs.boundingBox.height < rhs.boundingBox.width * rhs.boundingBox.height
+            }) else {
+                throw FaceDetectionError.noFaceDetected
             }
-        }
+            return largestFace
+        }.value
     }
 
     private func squareCropRect(for normalizedBoundingBox: CGRect, imageSize: CGSize) -> CGRect {

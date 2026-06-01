@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var viewModel = PhotoCaptureViewModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
@@ -16,16 +17,32 @@ struct ContentView: View {
                 .padding(.vertical, 16)
             }
             .navigationTitle("ID Photo Maker")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .onChange(of: scenePhase) { phase in
+                if phase == .background {
+                    viewModel.reset()
+                }
+            }
             .task {
                 await viewModel.restoreGoogleSession()
             }
             .sheet(isPresented: $viewModel.isShowingCamera) {
                 CameraView(sourceType: .camera) { image in
-                    viewModel.handleCapturedImage(image)
+                    viewModel.handleSelectedImage(image)
                 } onCancel: {
                     viewModel.cancelCamera()
                 }
                 .ignoresSafeArea()
+            }
+            .sheet(isPresented: $viewModel.isShowingPhotoLibrary) {
+                PhotoLibraryView { photos in
+                    viewModel.handleSelectedPhotos(photos)
+                } onFailure: { message in
+                    viewModel.failImageSelection(message)
+                } onCancel: {
+                    viewModel.cancelPhotoLibrary()
+                }
             }
         }
     }
@@ -39,6 +56,15 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+
+            Button {
+                viewModel.openPhotoLibrary()
+            } label: {
+                Label("Choose from Library", systemImage: "photo.on.rectangle.angled")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
             .controlSize(.large)
 
             Button {
@@ -87,7 +113,7 @@ struct ContentView: View {
                 Text("No Photo")
                     .font(.headline)
 
-                Text("Capture a face photo to create a 160 x 160 ID image.")
+                Text("Capture or choose a face photo to create a 160 x 160 ID image.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -100,7 +126,7 @@ struct ContentView: View {
 
     private var statusView: some View {
         Text(viewModel.state.message)
-            .font(.callout)
+            .font(statusFont)
             .foregroundStyle(statusColor)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
@@ -108,11 +134,20 @@ struct ContentView: View {
             .accessibilityIdentifier("status-message")
     }
 
+    private var statusFont: Font {
+        if case .uploaded = viewModel.state {
+            return .title2
+        }
+        return .callout
+    }
+
     private var statusColor: Color {
+        if case .uploaded = viewModel.state {
+            return .blue
+        }
         if case .failed = viewModel.state {
             return .red
         }
-
         return .secondary
     }
 }

@@ -5,9 +5,9 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct SelectedPhoto {
-    let image: UIImage
-    let originalImageData: Data?
+    let originalImageData: Data
     let assetCreationDate: Date?
+    let rawExifString: String?
 }
 
 struct PhotoLibraryView: UIViewControllerRepresentable {
@@ -48,97 +48,96 @@ struct PhotoLibraryView: UIViewControllerRepresentable {
         }
 
         func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-            picker.dismiss(animated: true)
-            debugLog("didFinishPicking results=\(results.count)")
-
             guard !results.isEmpty else {
-                debugLog("selection cancelled")
+                picker.dismiss(animated: true)
                 DispatchQueue.main.async { self.onCancel() }
                 return
             }
 
-            loadPhotos(from: results)
+            Task {
+                await loadPhotos(from: results)
+                await MainActor.run {
+                    picker.dismiss(animated: true)
+                }
+            }
         }
 
-        private func loadPhotos(from results: [PHPickerResult]) {
-            let group = DispatchGroup()
-            let lock = NSLock()
-            var loadedPhotos: [(Int, SelectedPhoto)] = []
+        private func loadPhotos(from results: [PHPickerResult]) async {
+            var loadedPhotos: [SelectedPhoto] = []
             var failureMessages: [String] = []
 
             for (index, result) in results.enumerated() {
+                let currentNum = index + 1
                 let provider = result.itemProvider
-                let assetCreationDate = creationDate(for: result.assetIdentifier)
-                debugLog("item \(index) registered types=\(provider.registeredTypeIdentifiers), assetCreationDate=\(String(describing: assetCreationDate))")
+                let (assetCreationDate, rawExifString) = await getAssetDates(for: result.assetIdentifier)
 
                 guard provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) else {
-                    lock.lock()
-                    failureMessages.append("Item \(index + 1) is not a supported image.")
-                    lock.unlock()
+                    failureMessages.append("Item \(currentNum) is not a supported image.")
                     continue
                 }
 
-                group.enter()
-                provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, error in
-                    defer { group.leave() }
+                do {
+                    let data = try await loadData(from: provider)
 
-                    if let error {
-                        debugLog("item \(index) loadDataRepresentation failed: \(error.localizedDescription)")
-                        lock.lock()
-                        failureMessages.append(error.localizedDescription)
-                        lock.unlock()
-                        return
-                    }
-
-                    guard let data else {
-                        debugLog("item \(index) returned nil data")
-                        lock.lock()
-                        failureMessages.append("Item \(index + 1) could not be loaded.")
-                        lock.unlock()
-                        return
-                    }
-
-                    debugLog("item \(index) loaded data bytes=\(data.count)")
-
-                    guard let image = UIImage(data: data) else {
-                        debugLog("item \(index) UIImage decode failed")
-                        lock.lock()
-                        failureMessages.append("Item \(index + 1) could not be decoded.")
-                        lock.unlock()
-                        return
-                    }
-
-                    debugLog("item \(index) decoded image size=\(image.size), scale=\(image.scale), orientation=\(image.imageOrientation.rawValue)")
                     let selectedPhoto = SelectedPhoto(
-                        image: image,
                         originalImageData: data,
-                        assetCreationDate: assetCreationDate
+                        assetCreationDate: assetCreationDate,
+                        rawExifString: rawExifString
                     )
-
-                    lock.lock()
-                    loadedPhotos.append((index, selectedPhoto))
-                    lock.unlock()
+                    loadedPhotos.append(selectedPhoto)
+                    
+                } catch {
+                    failureMessages.append(error.localizedDescription)
                 }
             }
 
-            group.notify(queue: .main) {
-                let photos = loadedPhotos
-                    .sorted { $0.0 < $1.0 }
-                    .map(\.1)
-
-                if photos.isEmpty {
+            await MainActor.run {
+                if loadedPhotos.isEmpty {
                     self.onFailure(failureMessages.first ?? "No supported images were selected.")
                     return
                 }
-
-                self.onPhotosSelected(photos)
+                self.onPhotosSelected(loadedPhotos)
             }
         }
 
-        private func creationDate(for assetIdentifier: String?) -> Date? {
-            guard let assetIdentifier else { return nil }
+        private func loadData(from provider: NSItemProvider) async throws -> Data {
+            try await withCheckedThrowingContinuation { continuation in
+                provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, error in
+                    if let error = error {
+                        continuation.resume(throwing: error)
+                    } else if let data = data {
+                        continuation.resume(returning: data)
+                    } else {
+                        let unknownError = NSError(domain: "PhotoLibraryError", code: -1, userInfo: [NSLocalizedDescriptionKey: "Unknown error."])
+                        continuation.resume(throwing: unknownError)
+                    }
+                }
+            }
+        }
+
+        private func getAssetDates(for assetIdentifier: String?) async -> (creationDate: Date?, rawExifString: String?) {
+            guard let assetIdentifier else { return (nil, nil) }
             let assets = PHAsset.fetchAssets(withLocalIdentifiers: [assetIdentifier], options: nil)
-            return assets.firstObject?.creationDate
+            guard let asset = assets.firstObject else { return (nil, nil) }
+
+            let creationDate = asset.creationDate
+
+            let rawExifString: String? = await withCheckedContinuation { continuation in
+                let options = PHContentEditingInputRequestOptions()
+                options.isNetworkAccessAllowed = true
+                asset.requestContentEditingInput(with: options) { input, _ in
+                    guard let url = input?.fullSizeImageURL,
+                          let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                          let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+                          let dateString = exif[kCGImagePropertyExifDateTimeOriginal] as? String else {
+                        continuation.resume(returning: nil)
+                        return
+                    }
+                    continuation.resume(returning: dateString)
+                }
+            }
+            return (creationDate, rawExifString)
         }
     }
 }

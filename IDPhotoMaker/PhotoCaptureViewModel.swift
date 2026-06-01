@@ -77,14 +77,16 @@ final class PhotoCaptureViewModel: ObservableObject {
     }
 
     func handleSelectedImage(_ image: UIImage) {
-        handleSelectedImages([image])
+        guard let data = image.jpegData(compressionQuality: 1.0) else { return }
+        handleSelectedPhotos([
+            SelectedPhoto(originalImageData: data, assetCreationDate: Date(), rawExifString: nil)
+        ])
     }
 
-    func handleSelectedImages(_ images: [UIImage]) {
-        debugLog("selected image count=\(images.count)")
+    func handleSelectedPhotos(_ photos: [SelectedPhoto]) {
         isShowingCamera = false
         isShowingPhotoLibrary = false
-        capturedImage = images.last
+        capturedImage = nil
         croppedImage = nil
         preparedJPEGData = nil
         preparedFileName = nil
@@ -94,32 +96,49 @@ final class PhotoCaptureViewModel: ObservableObject {
             var convertedCount = 0
             var lastError: Error?
 
-            for image in images {
+            for (index, selectedPhoto) in photos.enumerated() {
                 do {
-                    debugLog("processing image size=\(image.size), scale=\(image.scale), orientation=\(image.imageOrientation.rawValue)")
-                    let photo = try await faceDetectionService.makeIDPhoto(from: image)
-                    let fileName = nextAvailableFileName(for: photo.fileName)
-                    try await saveJPEGToPhotoLibrary(data: photo.jpegData, fileName: fileName)
-
+                    guard let image = UIImage(data: selectedPhoto.originalImageData) else { continue }
+                    
+                    let photo = try await faceDetectionService.makeIDPhoto(
+                        from: image,
+                        originalImageData: selectedPhoto.originalImageData,
+                        assetCreationDate: selectedPhoto.assetCreationDate,
+                        rawExifString: selectedPhoto.rawExifString
+                    )
+                    
+                    let intendedFileName = nextAvailableFileName(for: photo.fileName)
+                    
+                    // 🌟 iOSに保存し、完璧に再検証したファイル名を受け取る
+                    let actualFileName = try await saveJPEGToPhotoLibrary(data: photo.jpegData, intendedFileName: intendedFileName, index: index + 1)
+                    
                     convertedCount += 1
                     croppedImage = photo.image
+                    capturedImage = image
                     preparedJPEGData = photo.jpegData
-                    preparedFileName = fileName
-                    debugLog("processing succeeded fileName=\(fileName), jpegBytes=\(photo.jpegData.count)")
+                    preparedFileName = actualFileName
                 } catch {
                     lastError = error
-                    debugLog("processing failed: \(error.localizedDescription)")
+                    debugLog("❌ ITEM [\(index + 1)] FAILED: \(error.localizedDescription)")
                 }
             }
 
             if convertedCount > 0 {
-                state = images.count == 1 && preparedFileName != nil
+                state = photos.count == 1 && preparedFileName != nil
                     ? .readyToUpload(fileName: preparedFileName ?? "")
                     : .converted(count: convertedCount)
             } else {
                 state = .failed(lastError?.localizedDescription ?? "No images could be converted.")
             }
         }
+    }
+
+    func reset() {
+        capturedImage = nil
+        croppedImage = nil
+        preparedJPEGData = nil
+        preparedFileName = nil
+        state = .idle
     }
 
     func cancelCamera() {
@@ -131,7 +150,6 @@ final class PhotoCaptureViewModel: ObservableObject {
     }
 
     func failImageSelection(_ message: String) {
-        debugLog("image selection failed: \(message)")
         isShowingPhotoLibrary = false
         state = .failed(message)
     }
@@ -153,14 +171,14 @@ final class PhotoCaptureViewModel: ObservableObject {
         return "\(stem)(\(nextCount))\(fileExtension)"
     }
 
-    private func saveJPEGToPhotoLibrary(data: Data, fileName: String) async throws {
+    private func saveJPEGToPhotoLibrary(data: Data, intendedFileName: String, index: Int) async throws -> String {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         guard status == .authorized || status == .limited else {
             throw PhotoSaveError.photoLibraryAccessDenied
         }
 
         var savedIdentifiers = savedAssetIdentifiersByFileName()
-        let previousIdentifier = savedIdentifiers[fileName]
+        let previousIdentifier = savedIdentifiers[intendedFileName]
         var newIdentifier: String?
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -173,7 +191,7 @@ final class PhotoCaptureViewModel: ObservableObject {
                 }
 
                 let options = PHAssetResourceCreationOptions()
-                options.originalFilename = fileName
+                options.originalFilename = intendedFileName
 
                 let request = PHAssetCreationRequest.forAsset()
                 request.addResource(with: .photo, data: data, options: options)
@@ -189,12 +207,38 @@ final class PhotoCaptureViewModel: ObservableObject {
             }
         }
 
-        if let newIdentifier {
-            savedIdentifiers[fileName] = newIdentifier
-            setSavedAssetIdentifiersByFileName(savedIdentifiers)
+        guard let validIdentifier = newIdentifier else {
+            throw PhotoSaveError.saveFailed
         }
 
-        debugLog("saved JPEG to Photo Library fileName=\(fileName), assetIdentifier=\(newIdentifier ?? "unknown")")
+        savedIdentifiers[intendedFileName] = validIdentifier
+        setSavedAssetIdentifiersByFileName(savedIdentifiers)
+
+        // ==========================================
+        // 🌟 究極の再検証デバッグ（保存した実体を直接覗き込む）🌟
+        // ==========================================
+        let fetchResult = PHAsset.fetchAssets(withLocalIdentifiers: [validIdentifier], options: nil)
+        var actualFileName = intendedFileName
+        var assetTitle = "N/A"
+        
+        if let createdAsset = fetchResult.firstObject {
+            // iOSのファイルシステム上の【真のファイル名】を取得
+            let resources = PHAssetResource.assetResources(for: createdAsset)
+            if let resourceFileName = resources.first?.originalFilename {
+                actualFileName = resourceFileName
+            }
+            // iOSが写真アプリの画面で表示しているかもしれない【タイトル属性】を取得
+            assetTitle = createdAsset.value(forKey: "title") as? String ?? "N/A"
+        }
+
+        debugLog("==============================")
+        debugLog("📸 ITEM [\(index)] 究極の保存後検証")
+        debugLog("   🎯 アプリが要求した名前 : \(intendedFileName)")
+        debugLog("   💾 iOSファイルシステム上の真の名前 : \(actualFileName)")
+        debugLog("   🏷️ 画面に表示されているかもしれないタイトル : \(assetTitle)")
+        debugLog("==============================")
+
+        return actualFileName
     }
 
     private func savedAssetIdentifiersByFileName() -> [String: String] {

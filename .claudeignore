@@ -1,0 +1,7 @@
+.git/
+.xcodeproj/project.xcworkspace/
+.preview/
+build/
+DerivedData/
+.build/
+*.xcodeproj/xcuserdata/
